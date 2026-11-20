@@ -15,7 +15,7 @@ async function main() {
     const passwordHash = await bcrypt.hash("password123", 10);
 
     const admin = await prisma.user.create({
-        data: {name: "Rizal Chaniago", email: "rizal@awakpunyo.com", passwordHash, role: "ADMIN"},
+        data: {name: "Alwahibi Wafi", email: "alwahibiwafi07@gmail.com", passwordHash, role: "ADMIN"},
     });
 
     await prisma.user.createMany({
@@ -92,7 +92,7 @@ async function main() {
     console.log("Akun:", await prisma.user.count());
     console.log("Kategori:", await prisma.category.count());
     console.log("Menu:", await prisma.menu.count());
-    console.log("Login admin: rizal@awakpunyo.com / password123");
+    console.log("Login admin: alwahibiwafi07@gmail.com / password123");
     console.log("Login kasir: nia@awakpunyo.com / password123");
 }
 

@@ -50,7 +50,7 @@ Semua akun memakai kata sandi `password123`.
 
 | Peran | Email | Keterangan |
 |---|---|---|
-| Admin | rizal@awakpunyo.com | Rizal Chaniago |
+| Admin | alwahibiwafi07@gmail.com | Alwahibi Wafi |
 | Kasir | nia@awakpunyo.com | Nia Sari |
 | Kasir | dewi@awakpunyo.com | Dewi Anggraini |
 | Kasir | fikri@awakpunyo.com | Fikri Hidayat |
