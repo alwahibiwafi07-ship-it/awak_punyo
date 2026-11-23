@@ -18,31 +18,37 @@ Aplikasi kasir (POS) untuk rumah makan Padang dengan satu outlet. Ada dua peran:
 
 Yang perlu terpasang: Node.js 20 ke atas dan Docker Desktop.
 
-1. Pasang paket:
-   ```bash
-   npm install
-   ```
-2. Salin `.env.example` menjadi `.env`, lalu isi:
+Backend dan frontend ada di folder terpisah, masing-masing punya `package.json` sendiri.
+
+**Backend** (terminal pertama):
+```bash
+cd backend
+npm install
+```
+1. Salin `backend/.env.example` menjadi `backend/.env`, lalu isi:
    - `DATABASE_URL` sesuai `docker-compose.yml`, contoh `postgresql://myuser:mypassword@localhost:5432/mydatabase?schema=public`
    - `JWT_SECRET` dengan teks acak yang panjang
    - `MIDTRANS_SERVER_KEY` dengan Server Key dari dashboard Midtrans **Sandbox** (boleh kosong, hanya QRIS yang tidak bisa dipakai)
-3. Nyalakan database:
+2. Nyalakan database, buat tabel, dan isi data contoh:
    ```bash
    docker compose up -d
-   ```
-4. Buat tabel dan isi data contoh:
-   ```bash
    npx prisma migrate dev
    npx prisma db seed
    ```
-5. Jalankan backend dan frontend di dua terminal berbeda:
+3. Jalankan backend:
    ```bash
-   npm run dev:server   # backend di http://localhost:5000
-   npm run dev          # frontend di http://localhost:5173
+   npm run dev          # http://localhost:5000
    ```
-6. Buka http://localhost:5173.
 
-`npx prisma db seed` juga bisa dipakai kapan saja untuk mengembalikan data ke kondisi awal. Perintah ini **menghapus semua data**, termasuk transaksi.
+**Frontend** (terminal kedua):
+```bash
+cd frontend
+npm install
+npm run dev              # http://localhost:5173
+```
+Lalu buka http://localhost:5173.
+
+`npx prisma db seed` (dijalankan di folder `backend`) juga bisa dipakai kapan saja untuk mengembalikan data ke kondisi awal. Perintah ini **menghapus semua data**, termasuk transaksi.
 
 ## Akun demo
 
@@ -59,20 +65,25 @@ Semua akun memakai kata sandi `password123`.
 ## Struktur folder
 
 ```
-server/                 backend
+backend/                Express + Prisma (port 5000)
   index.ts              pintu masuk: daftar alamat /api/...
+  db.ts                 sambungan ke database
   routes/               satu file per bagian (auth, categories, menus, users, transactions, dashboard)
   middleware/           cek token (auth.ts) dan perapian pesan error (error.ts)
   lib/                  alat bantu: hitung total, nomor tiket, kurangi stok, koneksi Midtrans
-prisma/
-  schema.prisma         bentuk tabel database
-  seed.ts               data contoh
-src/                    frontend
-  api/                  fungsi pemanggil backend (axios)
-  context/              AuthContext (login) dan CartContext (keranjang kasir)
-  components/           layout, komponen bersama, komponen shadcn/ui
-  pages/                halaman admin, kasir, login, akses ditolak
-  lib/                  format rupiah, rumus total (sama dengan server), tipe data
+  prisma/
+    schema.prisma       bentuk tabel database
+    seed.ts             data contoh
+  generated/            dibuat otomatis oleh Prisma, jangan diedit
+  .env                  rahasia (tidak ikut ke GitHub)
+  docker-compose.yml    database PostgreSQL
+frontend/               React + Vite (port 5173)
+  src/
+    api/                fungsi pemanggil backend (axios)
+    context/            AuthContext (login) dan CartContext (keranjang kasir)
+    components/         layout, komponen bersama, komponen shadcn/ui
+    pages/              halaman admin, kasir, login, akses ditolak
+    lib/                format rupiah, rumus total (sama dengan backend), tipe data
 docs/BRIEF.md           brief tugas
 ```
 
@@ -80,7 +91,7 @@ docs/BRIEF.md           brief tugas
 
 **Login dan hak akses.** Login mengirim email dan kata sandi ke `POST /api/auth/login`. Kata sandi dicocokkan dengan bcrypt, lalu server memberi token JWT. Frontend menyimpan token dan menempelkannya di setiap request. Kalau token habis atau tidak valid, server membalas 401 dan muncul modal "Sesi Anda telah berakhir". Kalau kasir membuka halaman admin, server membalas 403 dan muncul halaman "Akses ditolak".
 
-**Harga selalu dari database.** Kasir hanya mengirim `menuId` dan `qty`. Harga, pajak, dan total dihitung ulang di server (`server/lib/order.ts` dan `server/lib/money.ts`), jadi harga tidak bisa diakali dari browser.
+**Harga selalu dari database.** Kasir hanya mengirim `menuId` dan `qty`. Harga, pajak, dan total dihitung ulang di server (`backend/lib/order.ts` dan `backend/lib/money.ts`), jadi harga tidak bisa diakali dari browser.
 
 **Rumus total.**
 ```

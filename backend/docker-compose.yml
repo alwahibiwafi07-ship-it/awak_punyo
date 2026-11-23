@@ -1,4 +1,5 @@
-version: '3.8'
+# nama proyek dikunci supaya volume database tetap awak_punyo_pgdata walaupun file ini pindah folder
+name: awak_punyo
 
 services:
   postgres:

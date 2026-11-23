@@ -1,6 +1,6 @@
 generator client {
   provider = "prisma-client" // generator baru Prisma 7 (hasilnya file .ts, mendukung ESM)
-  output   = "../server/generated/prisma" // hasil generate ditaruh di folder backend, bukan di src/ (frontend)
+  output   = "../generated/prisma" // hasil generate ditaruh di backend/generated
 }
 
 datasource db {

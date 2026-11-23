@@ -159,7 +159,7 @@ function CategoryFormDialog({mode, category, onClose, onSaved}: {mode: "create" 
     const [alert, setAlert] = useState("");
     const [saving, setSaving] = useState(false);
 
-    //aturan sama dengan schema zod di server/routes/categories.ts
+    //aturan sama dengan schema zod di backend/routes/categories.ts
     function validate() {
         const next: Record<string, string> = {};
         if (!name.trim()) next.name = "Nama kategori wajib diisi";

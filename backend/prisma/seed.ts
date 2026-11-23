@@ -1,6 +1,6 @@
 //isi data awal, jalankan: npx prisma db seed
 import bcrypt from "bcrypt";
-import { prisma } from "../server/db.ts";
+import { prisma } from "../db.ts";
 
 async function main() {
     //hapus data lama dulu, anak dulu baru induk

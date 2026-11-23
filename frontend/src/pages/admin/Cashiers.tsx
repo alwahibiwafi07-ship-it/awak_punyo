@@ -192,7 +192,7 @@ function CashierFormDialog({mode, user, onClose, onSaved}: {mode: "create" | "ed
     async function handleSubmit(e: FormEvent) {
         e.preventDefault();
         setAlert("");
-        //aturan sama dengan createUserSchema di server/routes/users.ts
+        //aturan sama dengan createUserSchema di backend/routes/users.ts
         const next: Record<string, string> = {};
         if (!name.trim()) next.name = "Nama wajib diisi";
         if (!EMAIL_PATTERN.test(email.trim())) next.email = "Format email tidak valid";

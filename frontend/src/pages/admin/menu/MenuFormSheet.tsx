@@ -31,7 +31,7 @@ export function MenuFormSheet({mode, menu, categories, onClose, onSaved, onArchi
     const [alert, setAlert] = useState("");
     const [saving, setSaving] = useState(false);
 
-    //aturan sama dengan createMenuSchema di server/routes/menus.ts
+    //aturan sama dengan createMenuSchema di backend/routes/menus.ts
     function validate() {
         const next: Record<string, string> = {};
         if (!name.trim()) next.name = "Nama menu wajib diisi";

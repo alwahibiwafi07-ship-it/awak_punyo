@@ -1,6 +1,6 @@
 import type { Channel } from "./types";
 
-//rumus sama persis dengan server/lib/money.ts, disini cuma buat tampilan
+//rumus sama persis dengan backend/lib/money.ts, disini cuma buat tampilan
 //total yang disimpan tetap dihitung ulang di server
 export const TAKEOUT_FEE = 2000;
 export const TAX_RATE = 0.1;
