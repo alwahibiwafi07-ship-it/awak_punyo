@@ -104,7 +104,7 @@ export function StockDialog({menu, onClose, onSaved}: {menu: Menu; onClose: () =
                             </div>
                         )}
                     </div>
-                    <DialogFooter className="border-t bg-lembut p-5">
+                    <DialogFooter className="mx-0 mb-0 border-t bg-lembut p-5">
                         <Button type="button" variant="outline" className="h-11 px-5" onClick={onClose}>Batal</Button>
                         <Button type="submit" className="h-11 px-5" disabled={saving}>
                             {saving && <SpinnerIcon className="animate-spin" />} Simpan Stok

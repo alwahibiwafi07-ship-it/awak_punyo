@@ -9,6 +9,7 @@ export type TransactionFilter = {
     cashierId?: string;
     method?: PaymentMethod;
     status?: TransactionStatus;
+    ticket?: string;
     page?: number;
     pageSize?: number;
 };

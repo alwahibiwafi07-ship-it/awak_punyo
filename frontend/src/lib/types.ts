@@ -36,6 +36,7 @@ export type Menu = {
     categoryId: string;
     archivedAt: string | null;
     category: {id: string; code: string; name: string};
+    _count?: {items: number}; //berapa kali pernah ada di transaksi
 };
 
 export type StockLog = {

@@ -60,15 +60,27 @@ const categorySelect = { select: {id: true, code: true, name: true} };
 
 //bikin kode menu otomatis, contoh LK-003 jadi LK-004
 //menu yang diarsip tetap dihitung biar kodenya gak kepakai lagi
+//angkanya dibandingkan sebagai angka, karena kalau teks "LK-1000" dianggap lebih kecil dari "LK-999"
 async function generateMenuCode(categoryCode: string) {
-    const lastMenu = await prisma.menu.findFirst({
+    const menus = await prisma.menu.findMany({
         where: {code: {startsWith: `${categoryCode}-`}},
-        orderBy: {code: "desc"},
+        select: {code: true},
     });
 
-    const lastNumber = lastMenu ? Number(lastMenu.code.split("-")[1]) : 0;
+    const lastNumber = menus.reduce((max, menu) => Math.max(max, Number(menu.code.split("-")[1]) || 0), 0);
 
     return `${categoryCode}-${String(lastNumber + 1).padStart(3, "0")}`;
+}
+
+//nama menu aktif tidak boleh kembar, huruf besar/kecil dianggap sama
+//menu yang diarsip tidak dihitung, tapi dicek lagi waktu dipulihkan
+async function checkMenuNameAvailable(name: string, exceptId?: string) {
+    const same = await prisma.menu.findFirst({
+        where: {name: {equals: name, mode: "insensitive"}, archivedAt: null, id: {not: exceptId}},
+    });
+    if (same) {
+        throw new HttpError(409, `Nama ${name} sudah dipakai menu lain (${same.code})`);
+    }
 }
 
 async function findCategoryOrFail(categoryId: string) {
@@ -95,7 +107,8 @@ router.get("/", async (req, res) => {
                   ]
                 : undefined,
         },
-        include: {category: categorySelect},
+        //_count.items = berapa kali menu ini pernah ada di transaksi, dipakai buat cek boleh hapus permanen
+        include: {category: categorySelect, _count: {select: {items: true}}},
         orderBy: [{category: {sortOrder: "asc"}}, {code: "asc"}],
     });
     res.json(menus);
@@ -119,6 +132,7 @@ router.get("/:id", requireRole("ADMIN"), async (req, res) => {
 router.post("/", requireRole("ADMIN"), async (req, res) => {
     const data = createMenuSchema.parse(req.body);
     const category = await findCategoryOrFail(data.categoryId);
+    await checkMenuNameAvailable(data.name);
     const code = await generateMenuCode(category.code);
     //kalau tidak dilacak stoknya null
     const stockQty = data.trackStock ? (data.stockQty ?? 0) : null;
@@ -162,6 +176,9 @@ router.patch("/:id", requireRole("ADMIN"), async (req, res) => {
     if (data.categoryId) {
         await findCategoryOrFail(data.categoryId);
     }
+    if (data.name) {
+        await checkMenuNameAvailable(data.name, id);
+    }
 
     const menu = await prisma.menu.update({
         where: {id},
@@ -187,6 +204,56 @@ router.delete("/:id", requireRole("ADMIN"), async (req, res) => {
         data: {archivedAt: new Date()},
     });
     res.json({message: `Menu ${menu.name} berhasil diarsipkan`});
+});
+
+//pulihkan menu dari arsip, archivedAt dikosongkan lagi
+//stoknya tetap angka terakhir sebelum diarsipkan
+router.post("/:id/restore", requireRole("ADMIN"), async (req, res) => {
+    const {id} = idParamSchema.parse(req.params);
+
+    const menu = await prisma.menu.findUnique({ where: {id} });
+    if (!menu) {
+        throw new HttpError(404, "Menu tidak ditemukan");
+    }
+    if (!menu.archivedAt) {
+        throw new HttpError(409, "Menu ini masih aktif, tidak perlu dipulihkan");
+    }
+    //bisa saja selama diarsip sudah dibuat menu baru dengan nama sama
+    await checkMenuNameAvailable(menu.name, id);
+
+    const restored = await prisma.menu.update({
+        where: {id},
+        data: {archivedAt: null},
+        include: {category: categorySelect},
+    });
+    res.json(restored);
+});
+
+//hapus permanen, cuma untuk menu yang sudah diarsip DAN belum pernah terjual
+//menu yang pernah terjual dipakai riwayat transaksi, struk, dan laporan, jadi tidak boleh hilang
+router.delete("/:id/permanent", requireRole("ADMIN"), async (req, res) => {
+    const {id} = idParamSchema.parse(req.params);
+
+    const menu = await prisma.menu.findUnique({
+        where: {id},
+        include: {_count: {select: {items: true}}},
+    });
+    if (!menu) {
+        throw new HttpError(404, "Menu tidak ditemukan");
+    }
+    if (!menu.archivedAt) {
+        throw new HttpError(409, "Arsipkan menu dulu sebelum dihapus permanen");
+    }
+    if (menu._count.items > 0) {
+        throw new HttpError(409, `${menu.name} sudah pernah terjual ${menu._count.items} kali, jadi tetap disimpan di arsip supaya riwayat transaksi tidak rusak`);
+    }
+
+    //log stok (stok awal, tambah, kurangi) ikut dihapus bareng menunya
+    await prisma.$transaction([
+        prisma.stockLog.deleteMany({ where: {menuId: id} }),
+        prisma.menu.delete({ where: {id} }),
+    ]);
+    res.json({message: `Menu ${menu.name} dihapus permanen`});
 });
 
 //atur stok

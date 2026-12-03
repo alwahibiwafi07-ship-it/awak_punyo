@@ -26,7 +26,7 @@ const orderSchema = z.object({
 });
 
 const cashSchema = orderSchema.extend({
-    cashReceived: z.number().int("Uang diterima harus bilangan bulat").min(0, "Uang diterima tidak boleh minus"),
+    cashReceived: z.number().int("Uang diterima harus bilangan bulat").min(0, "Uang diterima tidak boleh minus").max(100_000_000, "Uang diterima terlalu besar"),
 });
 
 const dateRule = z.string()
@@ -39,6 +39,8 @@ const listQuerySchema = z.object({
     cashierId: z.uuid("ID kasir tidak valid").optional(),
     method: z.enum(["CASH", "QRIS"]).optional(),
     status: z.enum(["PENDING", "PAID", "EXPIRED", "CANCELLED"]).optional(),
+    //cari nomor tiket di server, boleh ditulis "A-012", "A012", atau "12"
+    ticket: z.string().trim().regex(/^(A-?)?\d{1,4}$/i, "Nomor tiket tidak valid, contoh: A-012").optional(),
     page: z.coerce.number().int().min(1).default(1),
     pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });
@@ -164,6 +166,49 @@ function isPaidStatus(status: string) {
     return status === "settlement" || status === "capture";
 }
 
+//samakan status transaksi dengan jawaban midtrans
+async function applyQrisStatus(id: string, status: string) {
+    if (isPaidStatus(status)) {
+        await markQrisPaid(id);
+    } else if (status === "expire") {
+        await prisma.transaction.updateMany({ where: {id, status: "PENDING"}, data: {status: "EXPIRED"} });
+    } else if (status === "cancel" || status === "deny" || status === "failure") {
+        await prisma.transaction.updateMany({ where: {id, status: "PENDING"}, data: {status: "CANCELLED"} });
+    }
+}
+
+//beresin qris yang ditinggal (layar kasir ditutup / browser mati / logout)
+//tanpa ini statusnya PENDING selamanya karena gak ada yang ngecek lagi
+export async function settleStaleQris() {
+    const graceMs = 60 * 1000;
+    const stale = await prisma.transaction.findMany({
+        where: {
+            paymentMethod: "QRIS",
+            status: "PENDING",
+            OR: [
+                //QR sudah habis waktunya
+                {expiresAt: {lt: new Date(Date.now() - graceMs)}},
+                //QR gak pernah jadi (midtrans gagal) dan sudah lewat batas waktu QR
+                {midtransOrderId: null, createdAt: {lt: new Date(Date.now() - QRIS_EXPIRE_MINUTES * 60 * 1000 - graceMs)}},
+            ],
+        },
+        select: {id: true, midtransOrderId: true},
+    });
+
+    for (const trx of stale) {
+        try {
+            if (!trx.midtransOrderId) {
+                await prisma.transaction.updateMany({ where: {id: trx.id, status: "PENDING"}, data: {status: "EXPIRED"} });
+                continue;
+            }
+            //tanya midtrans dulu, siapa tau sempat dibayar sebelum layar ditutup
+            await applyQrisStatus(trx.id, await getQrisStatus(trx.midtransOrderId));
+        } catch {
+            //midtrans gak bisa dihubungi, coba lagi di putaran berikutnya
+        }
+    }
+}
+
 //perkiraan nomor tiket berikutnya buat panel pesanan
 router.get("/next-ticket", async (_req, res) => {
     const ticketNo = await getNextTicketNo(prisma, getBusinessDate());
@@ -279,6 +324,7 @@ router.get("/", requireRole("ADMIN"), async (req, res) => {
         cashierId: q.cashierId,
         paymentMethod: q.method,
         status: q.status,
+        ticketNo: q.ticket ? Number(q.ticket.replace(/\D/g, "")) : undefined,
     };
 
     const [total, transactions] = await Promise.all([
@@ -325,15 +371,7 @@ router.get("/:id/status", async (req, res) => {
         return;
     }
 
-    const status = await getQrisStatus(trx.midtransOrderId);
-
-    if (isPaidStatus(status)) {
-        await markQrisPaid(id);
-    } else if (status === "expire") {
-        await prisma.transaction.updateMany({ where: {id, status: "PENDING"}, data: {status: "EXPIRED"} });
-    } else if (status === "cancel" || status === "deny" || status === "failure") {
-        await prisma.transaction.updateMany({ where: {id, status: "PENDING"}, data: {status: "CANCELLED"} });
-    }
+    await applyQrisStatus(id, await getQrisStatus(trx.midtransOrderId));
 
     const latest = await findTransactionOrFail(id, req.user!);
     res.json(withTicket(latest));

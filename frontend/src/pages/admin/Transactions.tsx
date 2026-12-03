@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowClockwiseIcon, CaretLeftIcon, CaretRightIcon, MagnifyingGlassIcon, ReceiptIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,6 +25,7 @@ export default function Transactions() {
     const [status, setStatus] = useState("all");
     const [page, setPage] = useState(1);
     const [ticketSearch, setTicketSearch] = useState("");
+    const [ticket, setTicket] = useState("");
     const [selected, setSelected] = useState<Transaction | null>(null);
 
     const cashiers = useFetch(getCashiers, []);
@@ -34,9 +35,21 @@ export default function Transactions() {
         cashierId: cashierId === "all" ? undefined : cashierId,
         method: method === "all" ? undefined : method as PaymentMethod,
         status: status === "all" ? undefined : status as TransactionStatus,
+        ticket: ticket || undefined,
         page,
         pageSize: PAGE_SIZE,
-    }), [from, to, cashierId, method, status, page]);
+    }), [from, to, cashierId, method, status, ticket, page]);
+
+    //cari tiket ke server (bukan cuma di halaman yang tampil), tunggu berhenti mengetik dulu
+    //yang dikirim cuma kalau formatnya benar: A-012, A012, atau 12
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            const text = ticketSearch.trim();
+            setTicket(/^(A-?)?\d{1,4}$/i.test(text) ? text : "");
+            setPage(1);
+        }, 300);
+        return () => clearTimeout(timer);
+    }, [ticketSearch]);
 
     //ganti filter = balik ke halaman 1
     function filterSetter(setter: (value: string) => void) {
@@ -57,9 +70,7 @@ export default function Transactions() {
         setPage(1);
     }
 
-    //cari nomor tiket di halaman yang sedang tampil
-    const keyword = ticketSearch.trim().toUpperCase();
-    const rows = (list.data?.transactions ?? []).filter((trx) => !keyword || trx.ticket.includes(keyword) || trx.ticket.replace("-", "").includes(keyword));
+    const rows = list.data?.transactions ?? [];
     const multiDay = from !== to;
     const data = list.data;
 

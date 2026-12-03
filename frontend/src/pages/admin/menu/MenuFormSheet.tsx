@@ -9,7 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { Field, FormAlert } from "@/components/shared/Field";
 import { MoneyInput } from "@/components/shared/MoneyInput";
 import { createMenu, updateMenu } from "@/api/menus";
-import { errorMessage, fieldErrors } from "@/api/client";
+import { errorMessage, fieldErrors, statusCode } from "@/api/client";
 import type { Category, Menu } from "@/lib/types";
 
 type Props = {
@@ -72,7 +72,8 @@ export function MenuFormSheet({mode, menu, categories, onClose, onSaved, onArchi
             }
             onSaved();
         } catch (err) {
-            setErrors(fieldErrors(err));
+            //409 = nama menu sudah dipakai menu lain
+            setErrors(statusCode(err) === 409 ? {name: errorMessage(err)} : fieldErrors(err));
             setAlert(errorMessage(err));
         } finally {
             setSaving(false);

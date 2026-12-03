@@ -7,7 +7,7 @@ import authRouter from "./routes/auth.ts";
 import categoryRouter from "./routes/categories.ts";
 import menuRouter from "./routes/menus.ts";
 import userRouter from "./routes/users.ts";
-import transactionRouter from "./routes/transactions.ts";
+import transactionRouter, { settleStaleQris } from "./routes/transactions.ts";
 import dashboardRouter from "./routes/dashboard.ts";
 
 //pesan error zod pakai bahasa indonesia
@@ -36,3 +36,8 @@ app.use(errorHandler);
 app.listen(PORT, () => {
     console.log(`Server backend berjalan di http://localhost:${PORT}`);
 });
+
+//tiap 1 menit cek qris yang ditinggal kasir, sekali juga waktu server baru nyala
+const runQrisCleanup = () => settleStaleQris().catch((err) => console.error("Cek QRIS gagal:", err));
+runQrisCleanup();
+setInterval(runQrisCleanup, 60 * 1000);

@@ -211,8 +211,8 @@ function CashierFormDialog({mode, user, onClose, onSaved}: {mode: "create" | "ed
             }
             onSaved();
         } catch (err) {
-            //email dobel dibalas 409
-            if (statusCode(err) === 409) setErrors({email: errorMessage(err)});
+            //nama atau email dobel dibalas 409, pesannya diawali "Nama" atau "Email"
+            if (statusCode(err) === 409) setErrors(errorMessage(err).startsWith("Nama") ? {name: errorMessage(err)} : {email: errorMessage(err)});
             else setErrors(fieldErrors(err));
             setAlert(errorMessage(err));
         } finally {
@@ -242,7 +242,7 @@ function CashierFormDialog({mode, user, onClose, onSaved}: {mode: "create" | "ed
                             </Field>
                         )}
                     </div>
-                    <DialogFooter className="border-t bg-lembut p-5">
+                    <DialogFooter className="mx-0 mb-0 border-t bg-lembut p-5">
                         <Button type="button" variant="outline" className="h-11 px-5" onClick={onClose}>Batal</Button>
                         <Button type="submit" className="h-11 px-5" disabled={saving}>{saving && <SpinnerIcon className="animate-spin" />} Simpan</Button>
                     </DialogFooter>
@@ -288,7 +288,7 @@ function ResetPasswordDialog({user, onClose}: {user: UserAccount; onClose: () =>
                             <PasswordInput id="reset-password" value={password} onChange={setPassword} invalid={!!error} placeholder="Kata sandi baru" />
                         </Field>
                     </div>
-                    <DialogFooter className="border-t bg-lembut p-5">
+                    <DialogFooter className="mx-0 mb-0 border-t bg-lembut p-5">
                         <Button type="button" variant="outline" className="h-11 px-5" onClick={onClose}>Batal</Button>
                         <Button type="submit" className="h-11 px-5" disabled={saving}>{saving && <SpinnerIcon className="animate-spin" />} Simpan</Button>
                     </DialogFooter>

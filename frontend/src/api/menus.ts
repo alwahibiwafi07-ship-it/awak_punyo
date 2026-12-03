@@ -4,8 +4,13 @@ import type { Menu, StockLog } from "@/lib/types";
 export type MenuInput = {name: string; price: number; categoryId: string; trackStock?: boolean; stockQty?: number};
 export type StockInput = {type: "ADD" | "REDUCE"; qty: number; reason: string; note?: string};
 
-export async function getMenus(params: {search?: string; categoryId?: string} = {}) {
-    const res = await api.get<Menu[]>("/menus", {params: {search: params.search || undefined, categoryId: params.categoryId || undefined}});
+//includeArchived cuma berlaku untuk admin, hasilnya menu aktif + yang diarsipkan
+export async function getMenus(params: {search?: string; categoryId?: string; includeArchived?: boolean} = {}) {
+    const res = await api.get<Menu[]>("/menus", {params: {
+        search: params.search || undefined,
+        categoryId: params.categoryId || undefined,
+        includeArchived: params.includeArchived ? "true" : undefined,
+    }});
     return res.data;
 }
 
@@ -22,6 +27,17 @@ export async function updateMenu(id: string, data: {name?: string; price?: numbe
 //soft delete, menu cuma diarsipkan
 export async function archiveMenu(id: string) {
     const res = await api.delete<{message: string}>(`/menus/${id}`);
+    return res.data;
+}
+
+//cuma bisa untuk menu yang sudah diarsip dan belum pernah terjual
+export async function deleteMenuPermanent(id: string) {
+    const res = await api.delete<{message: string}>(`/menus/${id}/permanent`);
+    return res.data;
+}
+
+export async function restoreMenu(id: string) {
+    const res = await api.post<Menu>(`/menus/${id}/restore`);
     return res.data;
 }
 

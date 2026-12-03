@@ -28,10 +28,12 @@ router.get("/today", async (_req, res) => {
             _sum: {total: true},
         }),
         //menu terlaris dihitung dari jumlah qty yang terjual
+        //dikelompokkan per menuId saja, biar menu yang ganti nama di tengah hari tidak terpecah 2 baris
         prisma.transactionItem.groupBy({
-            by: ["menuId", "nameSnapshot"],
+            by: ["menuId"],
             where: {transaction: paidToday},
             _sum: {qty: true, lineTotal: true},
+            _max: {nameSnapshot: true},
             orderBy: {_sum: {qty: "desc"}},
             take: 5,
         }),
@@ -59,7 +61,7 @@ router.get("/today", async (_req, res) => {
         })),
         topMenus: topMenus.map((row) => ({
             menuId: row.menuId,
-            name: row.nameSnapshot,
+            name: row._max.nameSnapshot ?? "-",
             qty: row._sum.qty ?? 0,
             total: row._sum.lineTotal ?? 0,
         })),

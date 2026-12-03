@@ -46,6 +46,15 @@ async function checkEmailUsed(email: string, exceptId?: string) {
     }
 }
 
+//nama gak boleh kembar biar di riwayat transaksi jelas siapa kasirnya
+//huruf besar kecil dianggap sama, jadi "nia sari" = "Nia Sari"
+async function checkNameUsed(name: string, exceptId?: string) {
+    const same = await prisma.user.findFirst({ where: { name: { equals: name, mode: "insensitive" }, id: { not: exceptId } } });
+    if (same) {
+        throw new HttpError(409, `Nama ${name} sudah dipakai akun lain`);
+    }
+}
+
 //yang boleh diubah lewat sini cuma akun kasir
 async function findCashierOrFail(id: string) {
     const user = await prisma.user.findUnique({ where: {id} });
@@ -69,6 +78,7 @@ router.get("/", async (req, res) => {
 //admin cuma bisa bikin akun kasir
 router.post("/", async (req, res) => {
     const data = createUserSchema.parse(req.body);
+    await checkNameUsed(data.name);
     await checkEmailUsed(data.email);
 
     const passwordHash = await bcrypt.hash(data.password, 10);
@@ -83,8 +93,12 @@ router.post("/", async (req, res) => {
 router.patch("/:id", async (req, res) => {
     const {id} = idParamSchema.parse(req.params);
     const data = updateUserSchema.parse(req.body);
-    await findCashierOrFail(id);
+    const current = await findCashierOrFail(id);
 
+    //nama cuma dicek kalau memang diganti, biar akun lama yang terlanjur kembar tetap bisa diedit
+    if (data.name && data.name.toLowerCase() !== current.name.toLowerCase()) {
+        await checkNameUsed(data.name, id);
+    }
     if (data.email) {
         await checkEmailUsed(data.email, id);
     }
