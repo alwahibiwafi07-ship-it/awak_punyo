@@ -13,9 +13,12 @@ async function main() {
 
     //semua akun demo passwordnya sama
     const passwordHash = await bcrypt.hash("password123", 10);
+    //waktu online password admin diambil dari SEED_ADMIN_PASSWORD, biar orang lain tidak bisa masuk sebagai admin
+    const adminPassword = process.env.SEED_ADMIN_PASSWORD;
+    const adminHash = adminPassword ? await bcrypt.hash(adminPassword, 10) : passwordHash;
 
     const admin = await prisma.user.create({
-        data: {name: "Alwahibi Wafi", email: "alwahibiwafi07@gmail.com", passwordHash, role: "ADMIN"},
+        data: {name: "Alwahibi Wafi", email: "alwahibiwafi07@gmail.com", passwordHash: adminHash, role: "ADMIN"},
     });
 
     await prisma.user.createMany({
@@ -92,7 +95,7 @@ async function main() {
     console.log("Akun:", await prisma.user.count());
     console.log("Kategori:", await prisma.category.count());
     console.log("Menu:", await prisma.menu.count());
-    console.log("Login admin: alwahibiwafi07@gmail.com / password123");
+    console.log(`Login admin: alwahibiwafi07@gmail.com / ${adminPassword ? "(isi SEED_ADMIN_PASSWORD)" : "password123"}`);
     console.log("Login kasir: nia@awakpunyo.com / password123");
 }
 

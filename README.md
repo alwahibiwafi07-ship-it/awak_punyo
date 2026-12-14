@@ -55,7 +55,7 @@ Lalu buka http://localhost:5173.
 
 ## Akun demo
 
-Semua akun memakai kata sandi `password123`.
+Semua akun memakai kata sandi `password123`. Di server online, password **admin** berbeda (diisi sendiri lewat `SEED_ADMIN_PASSWORD`, lihat bagian Deploy).
 
 | Peran | Email | Keterangan |
 |---|---|---|
@@ -156,4 +156,26 @@ Laporan otomatis hanya jalan kalau backend menyala. Kalau backend baru dinyalaka
 | POST | `/api/ai/reports/:id/send` | kirim ulang ke Telegram |
 | POST | `/api/ai/telegram/test` | kirim pesan uji |
 | POST | `/api/ai/chat` | `{ messages: [{ role: "user" \| "model", text }] }` → `{ reply }` |
+
+## Deploy (Render)
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/alwahibiwafi07-ship-it/awak_punyo)
+
+Resepnya ada di `render.yaml`: **satu web service** (backend sekaligus menyajikan halaman web hasil build frontend, jadi cukup satu alamat) dan **satu database Postgres**, dua-duanya paket gratis di region Singapura.
+
+Langkah:
+
+1. Klik tombol di atas, login ke Render (bisa pakai akun GitHub).
+2. Render meminta isi beberapa nilai. Salin dari `backend/.env` di laptop:
+   - `SEED_ADMIN_PASSWORD` **wajib**: password admin di server online (bebas, jangan `password123`).
+   - `GEMINI_API_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `MIDTRANS_SERVER_KEY`: boleh dikosongkan dulu, fiturnya saja yang belum aktif.
+   - `JWT_SECRET` dibuat otomatis oleh Render.
+3. Klik **Deploy Blueprint**, tunggu sekitar 5 menit. Alamat web muncul di halaman service, contoh `https://awak-punyo.onrender.com`.
+
+Yang terjadi tiap server menyala (`npm start` di backend): `prisma migrate deploy` → isi data contoh **hanya kalau database masih kosong** (`prisma/seed-if-empty.ts`) → server jalan.
+
+Batasan paket gratis Render:
+- Server **tidur setelah 15 menit** tanpa pengunjung, dibuka lagi butuh sekitar 1 menit. Selama tidur, laporan otomatis jam tutup dan pengecekan QRIS tidak jalan (tombol **Tutup Toko** tetap bisa dipakai).
+- Database gratis **kedaluwarsa 30 hari** setelah dibuat (ada masa tenggang 14 hari untuk upgrade).
+- Setiap push ke branch `main` otomatis di-deploy ulang.
 

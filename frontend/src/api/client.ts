@@ -3,7 +3,8 @@ import axios, { AxiosError } from "axios";
 export const TOKEN_KEY = "awak_token";
 
 export const api = axios.create({
-    baseURL: import.meta.env.VITE_API_URL ?? "http://localhost:5000/api",
+    //waktu online frontend dan backend satu alamat, jadi cukup "/api"
+    baseURL: import.meta.env.VITE_API_URL ?? (import.meta.env.PROD ? "/api" : "http://localhost:5000/api"),
     timeout: 20000,
 });
 

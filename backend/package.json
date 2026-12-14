@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch index.ts",
+    "start": "prisma migrate deploy && tsx prisma/seed-if-empty.ts && tsx index.ts",
     "typecheck": "tsc",
     "lint": "eslint ."
   },
