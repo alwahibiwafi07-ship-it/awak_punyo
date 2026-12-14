@@ -12,7 +12,7 @@ Aplikasi kasir (POS) untuk rumah makan Padang dengan satu outlet. Ada dua peran:
 | Bagian | Yang dipakai |
 |---|---|
 | Frontend | React + Vite + TypeScript, Tailwind CSS, shadcn/ui, Phosphor Icons, Axios, react-router-dom |
-| Backend | Node.js + Express 5, Zod, bcrypt, JSON Web Token |
+| Backend | Node.js + Express 5, Zod, bcryptjs, JSON Web Token |
 | Database | PostgreSQL (Docker) + Prisma 7 |
 | Pembayaran | Midtrans Core API QRIS (mode Sandbox) |
 | AI | Google Gemini API (paket gratis), kirim laporan lewat Telegram Bot API |
@@ -69,7 +69,8 @@ Semua akun memakai kata sandi `password123`. Di server online, password **admin*
 
 ```
 backend/                Express + Prisma (port 5000)
-  index.ts              pintu masuk: daftar alamat /api/...
+  app.ts                daftar alamat /api/... (dipakai laptop, Render, dan Vercel)
+  index.ts              menyalakan server + pengecekan tiap menit (laptop dan Render)
   db.ts                 sambungan ke database
   routes/               satu file per bagian (auth, categories, menus, users, transactions, dashboard)
   middleware/           cek token (auth.ts) dan perapian pesan error (error.ts)
@@ -87,12 +88,14 @@ frontend/               React + Vite (port 5173)
     components/         layout, komponen bersama, komponen shadcn/ui
     pages/              halaman admin, kasir, login, akses ditolak
     lib/                format rupiah, rumus total (sama dengan backend), tipe data
+api/index.mjs           pintu masuk backend di Vercel
+vercel.json             pengaturan deploy Vercel (build, alamat, cron)
 docs/BRIEF.md           brief tugas
 ```
 
 ## Alur penting
 
-**Login dan hak akses.** Login mengirim email dan kata sandi ke `POST /api/auth/login`. Kata sandi dicocokkan dengan bcrypt, lalu server memberi token JWT. Frontend menyimpan token dan menempelkannya di setiap request. Kalau token habis atau tidak valid, server membalas 401 dan muncul modal "Sesi Anda telah berakhir". Kalau kasir membuka halaman admin, server membalas 403 dan muncul halaman "Akses ditolak".
+**Login dan hak akses.** Login mengirim email dan kata sandi ke `POST /api/auth/login`. Kata sandi dicocokkan dengan bcryptjs, lalu server memberi token JWT. Frontend menyimpan token dan menempelkannya di setiap request. Kalau token habis atau tidak valid, server membalas 401 dan muncul modal "Sesi Anda telah berakhir". Kalau kasir membuka halaman admin, server membalas 403 dan muncul halaman "Akses ditolak".
 
 **Harga selalu dari database.** Kasir hanya mengirim `menuId` dan `qty`. Harga, pajak, dan total dihitung ulang di server (`backend/lib/order.ts` dan `backend/lib/money.ts`), jadi harga tidak bisa diakali dari browser.
 
@@ -157,25 +160,34 @@ Laporan otomatis hanya jalan kalau backend menyala. Kalau backend baru dinyalaka
 | POST | `/api/ai/telegram/test` | kirim pesan uji |
 | POST | `/api/ai/chat` | `{ messages: [{ role: "user" \| "model", text }] }` → `{ reply }` |
 
-## Deploy (Render)
+## Deploy (Vercel + Neon, gratis tanpa kartu)
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/alwahibiwafi07-ship-it/awak_punyo)
+Halaman web dan backend di **Vercel**, database Postgres di **Neon** (dibuat dari dalam Vercel). Dua-duanya gratis dan cukup login pakai GitHub.
 
-Resepnya ada di `render.yaml`: **satu web service** (backend sekaligus menyajikan halaman web hasil build frontend, jadi cukup satu alamat) dan **satu database Postgres**, dua-duanya paket gratis di region Singapura.
+Cara kerjanya (`vercel.json`):
+- Frontend dibuild jadi file statis (`frontend/dist`) dan disajikan CDN Vercel.
+- Semua request `/api/...` diarahkan ke `api/index.mjs`, yang memakai `backend/app.ts` (sudah dirakit esbuild jadi `backend/dist/app.mjs` waktu build).
+- Waktu build (`npm run build:vercel` di backend): `prisma generate` → `prisma migrate deploy` → isi data contoh **hanya kalau database masih kosong** → rakit backend.
+- Vercel tidak punya server yang nyala terus, jadi laporan otomatis memakai **cron harian** `0 14 * * *` (UTC) = jam 21:00 WIB. Di paket gratis waktunya bisa meleset sampai 59 menit (dikirim antara 21:00 dan 21:59 WIB). Kalau jam tutup diganti, ubah juga jadwal di `vercel.json`.
+- Pengecekan QRIS yang ditinggal kasir jalan waktu ada request masuk (paling sering 1 menit sekali).
 
 Langkah:
 
-1. Klik tombol di atas, login ke Render (bisa pakai akun GitHub).
-2. Render meminta isi beberapa nilai. Salin dari `backend/.env` di laptop:
-   - `SEED_ADMIN_PASSWORD` **wajib**: password admin di server online (bebas, jangan `password123`).
-   - `GEMINI_API_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `MIDTRANS_SERVER_KEY`: boleh dikosongkan dulu, fiturnya saja yang belum aktif.
-   - `JWT_SECRET` dibuat otomatis oleh Render.
-3. Klik **Deploy Blueprint**, tunggu sekitar 5 menit. Alamat web muncul di halaman service, contoh `https://awak-punyo.onrender.com`.
+1. Login ke [vercel.com](https://vercel.com) pakai GitHub → **Add New → Project** → pilih repo ini → biarkan pengaturan build apa adanya (sudah diatur `vercel.json`).
+2. Di bagian **Environment Variables**, isi:
+   - `SEED_ADMIN_PASSWORD` **wajib**: password admin di server online (jangan `password123`).
+   - `JWT_SECRET` **wajib** dan `CRON_SECRET`: teks acak yang panjang.
+   - `GEMINI_API_KEY`, `MIDTRANS_SERVER_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`: boleh menyusul, fiturnya saja yang belum aktif.
+   - `STORE_CLOSE_TIME` = `21:00`, `JWT_EXPIRES_IN` = `8h`.
+3. Klik **Deploy**. Deploy pertama **memang gagal** karena database belum ada (pesan `datasource.url` di log).
+4. Buka tab **Storage → Create Database → Neon**, pilih paket **Free** dan region **Singapore**, sambungkan ke project ini. Vercel otomatis mengisi `DATABASE_URL` dan `DATABASE_URL_UNPOOLED`.
+5. Tab **Deployments** → titik tiga di deploy terakhir → **Redeploy**. Alamat web muncul, contoh `https://awak-punyo.vercel.app`.
 
-Yang terjadi tiap server menyala (`npm start` di backend): `prisma migrate deploy` → isi data contoh **hanya kalau database masih kosong** (`prisma/seed-if-empty.ts`) → server jalan.
-
-Batasan paket gratis Render:
-- Server **tidur setelah 15 menit** tanpa pengunjung, dibuka lagi butuh sekitar 1 menit. Selama tidur, laporan otomatis jam tutup dan pengecekan QRIS tidak jalan (tombol **Tutup Toko** tetap bisa dipakai).
-- Database gratis **kedaluwarsa 30 hari** setelah dibuat (ada masa tenggang 14 hari untuk upgrade).
+Batasan paket gratis:
+- Vercel Hobby untuk proyek pribadi/non-komersial (cocok untuk portofolio). Satu request maksimal 300 detik (cukup untuk jawaban AI).
+- Neon Free: 0,5 GB data, database "tidur" kalau tidak dipakai dan bangun sendiri sekitar 1 detik saat dibuka.
 - Setiap push ke branch `main` otomatis di-deploy ulang.
 
+### Alternatif: Render (butuh kartu untuk verifikasi)
+
+Resepnya ada di `render.yaml` (satu web service yang menjalankan `npm start` + satu database, paket gratis). Render sekarang meminta kartu kredit/debit untuk verifikasi akun walaupun paketnya gratis. Server gratis Render tidur setelah 15 menit dan database gratisnya kedaluwarsa setelah 30 hari.

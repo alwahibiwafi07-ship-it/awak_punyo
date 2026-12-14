@@ -8,6 +8,7 @@ export default defineConfig({
     seed: "tsx prisma/seed.ts",
   },
   datasource: {
-    url: process.env["DATABASE_URL"],
+    //migrate butuh koneksi langsung, neon menyediakannya di DATABASE_URL_UNPOOLED (di laptop cukup DATABASE_URL)
+    url: process.env["DATABASE_URL_UNPOOLED"] || process.env["DATABASE_URL"],
   },
 });

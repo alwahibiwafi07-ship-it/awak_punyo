@@ -1,5 +1,5 @@
 //isi data awal, jalankan: npx prisma db seed
-import bcrypt from "bcrypt";
+import bcrypt from "bcryptjs";
 import { prisma } from "../db.ts";
 
 async function main() {
