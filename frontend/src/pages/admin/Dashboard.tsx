@@ -3,6 +3,7 @@ import { ArrowClockwiseIcon, ArrowRightIcon, CheckCircleIcon, ReceiptIcon, Troph
 import { Button } from "@/components/ui/button";
 import { ErrorState, EmptyState, PageHeader } from "@/components/shared/States";
 import { ChannelBadge } from "@/components/shared/StatusBadge";
+import { CloseDayButton } from "@/components/shared/CloseDayButton";
 import { getDashboardToday } from "@/api/dashboard";
 import { clock, longDate, methodLabel, num, rupiah } from "@/lib/format";
 import { useFetch } from "@/lib/useFetch";
@@ -15,7 +16,12 @@ export default function Dashboard() {
         <PageHeader
             title="Dashboard"
             description="Ringkasan penjualan hari ini. Yang dihitung hanya transaksi lunas."
-            action={<Button variant="outline" className="h-11" onClick={reload} disabled={loading}><ArrowClockwiseIcon className={cn(loading && "animate-spin")} /> Muat Ulang</Button>}
+            action={
+                <div className="flex gap-3">
+                    <Button variant="outline" className="h-11" onClick={reload} disabled={loading}><ArrowClockwiseIcon className={cn(loading && "animate-spin")} /> Muat Ulang</Button>
+                    <CloseDayButton />
+                </div>
+            }
         />
     );
 

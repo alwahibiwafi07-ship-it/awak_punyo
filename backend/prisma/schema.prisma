@@ -35,6 +35,13 @@ enum StockLogType {
   REDUCE
 }
 
+enum AiReportType {
+  DAILY
+  WEEKLY
+  MONTHLY
+  COOK_PLAN
+}
+
 model User {
   id String @id @default(uuid())
   name String
@@ -47,6 +54,7 @@ model User {
 
   transactions Transaction[]
   stockLogs StockLog[]
+  aiReports AiReport[]
 }
 
 model Category {
@@ -147,4 +155,27 @@ model StockLog {
   createdAt DateTime @default(now())
 
   @@index([menuId, createdAt])
+}
+
+//laporan buatan AI, satu laporan per jenis per tanggal mulai
+//kalau dibuat ulang, isinya ditimpa
+model AiReport {
+  id String @id @default(uuid())
+  type AiReportType
+  periodStart DateTime @db.Date
+  periodEnd DateTime @db.Date
+  title String
+  content String
+  data Json
+  aiGenerated Boolean @default(true) // false kalau gemini gagal dan isinya dari template angka
+  telegramSentAt DateTime?
+  telegramError String?
+
+  createdById String?
+  createdBy User? @relation(fields: [createdById], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([type, periodStart])
 }

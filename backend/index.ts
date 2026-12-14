@@ -9,6 +9,8 @@ import menuRouter from "./routes/menus.ts";
 import userRouter from "./routes/users.ts";
 import transactionRouter, { settleStaleQris } from "./routes/transactions.ts";
 import dashboardRouter from "./routes/dashboard.ts";
+import aiRouter from "./routes/ai.ts";
+import { autoCloseDay } from "./lib/ai-report.ts";
 
 //pesan error zod pakai bahasa indonesia
 z.config(z.locales.id());
@@ -29,6 +31,7 @@ app.use("/api/menus", menuRouter);
 app.use("/api/users", userRouter);
 app.use("/api/transactions", transactionRouter);
 app.use("/api/dashboard", dashboardRouter);
+app.use("/api/ai", aiRouter);
 
 app.use(notFound);
 app.use(errorHandler);
@@ -41,3 +44,7 @@ app.listen(PORT, () => {
 const runQrisCleanup = () => settleStaleQris().catch((err) => console.error("Cek QRIS gagal:", err));
 runQrisCleanup();
 setInterval(runQrisCleanup, 60 * 1000);
+
+//tiap 1 menit cek jam tutup, laporan harian dikirim otomatis ke telegram
+const runAutoCloseDay = () => autoCloseDay().catch((err) => console.error("Laporan otomatis gagal:", err));
+setInterval(runAutoCloseDay, 60 * 1000);

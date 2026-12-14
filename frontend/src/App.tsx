@@ -14,6 +14,7 @@ import Menus from "@/pages/admin/Menus";
 import Categories from "@/pages/admin/Categories";
 import Transactions from "@/pages/admin/Transactions";
 import Cashiers from "@/pages/admin/Cashiers";
+import Assistant from "@/pages/admin/Assistant";
 import Pos from "@/pages/kasir/Pos";
 import History from "@/pages/kasir/History";
 
@@ -39,6 +40,7 @@ export default function App() {
                         <Route path="kategori" element={<Categories />} />
                         <Route path="transaksi" element={<Transactions />} />
                         <Route path="kasir" element={<Cashiers />} />
+                        <Route path="asisten" element={<Assistant />} />
                     </Route>
 
                     <Route path="/kasir" element={<RequireRole role="CASHIER"><CartProvider><CashierLayout /></CartProvider></RequireRole>}>

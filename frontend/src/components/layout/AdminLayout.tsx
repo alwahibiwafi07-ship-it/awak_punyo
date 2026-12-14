@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from "react-router-dom";
-import { CalendarBlankIcon, ForkKnifeIcon, IdentificationCardIcon, ReceiptIcon, SignOutIcon, SquaresFourIcon, TagIcon, type Icon } from "@phosphor-icons/react";
+import { CalendarBlankIcon, ForkKnifeIcon, IdentificationCardIcon, ReceiptIcon, SignOutIcon, SparkleIcon, SquaresFourIcon, TagIcon, type Icon } from "@phosphor-icons/react";
 import { Logo } from "@/components/shared/Logo";
 import { useAuth } from "@/context/AuthContext";
 import { initials, longDate } from "@/lib/format";
@@ -11,6 +11,7 @@ const groups: {title: string; items: NavItem[]}[] = [
     {title: "Ringkasan", items: [
         {to: "/admin", label: "Dashboard", icon: SquaresFourIcon, end: true},
         {to: "/admin/transaksi", label: "Transaksi", icon: ReceiptIcon},
+        {to: "/admin/asisten", label: "Asisten AI", icon: SparkleIcon},
     ]},
     {title: "Katalog", items: [
         {to: "/admin/menu", label: "Menu", icon: ForkKnifeIcon},

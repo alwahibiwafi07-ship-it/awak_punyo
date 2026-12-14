@@ -5,6 +5,8 @@ Aplikasi kasir (POS) untuk rumah makan Padang dengan satu outlet. Ada dua peran:
 - **Admin (pemilik)**: melihat dashboard, mengelola menu, kategori, stok, akun kasir, dan semua transaksi.
 - **Kasir**: mencatat pesanan, menerima pembayaran tunai atau QRIS, mencetak struk, dan melihat riwayat hari ini.
 
+> Folder ini adalah **versi AI** (salinan dari versi tugas `awak_punyo`). Tambahannya: halaman **Asisten AI** untuk pemilik (tanya-jawab, laporan mingguan/bulanan, saran masak besok) dan **laporan tutup toko** yang dikirim ke Telegram. Database-nya terpisah: `awak_punyo_ai`.
+
 ## Teknologi
 
 | Bagian | Yang dipakai |
@@ -13,6 +15,7 @@ Aplikasi kasir (POS) untuk rumah makan Padang dengan satu outlet. Ada dua peran:
 | Backend | Node.js + Express 5, Zod, bcrypt, JSON Web Token |
 | Database | PostgreSQL (Docker) + Prisma 7 |
 | Pembayaran | Midtrans Core API QRIS (mode Sandbox) |
+| AI | Google Gemini API (paket gratis), kirim laporan lewat Telegram Bot API |
 
 ## Cara menjalankan
 
@@ -26,7 +29,7 @@ cd backend
 npm install
 ```
 1. Salin `backend/.env.example` menjadi `backend/.env`, lalu isi:
-   - `DATABASE_URL` sesuai `docker-compose.yml`, contoh `postgresql://myuser:mypassword@localhost:5432/mydatabase?schema=public`
+   - `DATABASE_URL` sesuai `docker-compose.yml`, contoh `postgresql://myuser:mypassword@127.0.0.1:5432/awak_punyo_ai?schema=public`
    - `JWT_SECRET` dengan teks acak yang panjang
    - `MIDTRANS_SERVER_KEY` dengan Server Key dari dashboard Midtrans **Sandbox** (boleh kosong, hanya QRIS yang tidak bisa dipakai)
 2. Nyalakan database, buat tabel, dan isi data contoh:
@@ -113,3 +116,44 @@ Contoh: Rendang 19.500 + Ayam Pop 18.000 + 2 Nasi 12.000 + 2 Es Teh 11.000 = 60.
 ## Mencoba pembayaran QRIS
 
 Karena memakai mode Sandbox, QR tidak bisa dibayar dengan aplikasi bank sungguhan. Salin alamat gambar QR, lalu bayar lewat simulator Midtrans Sandbox: https://simulator.sandbox.midtrans.com/v2/qris/index. Dalam beberapa detik layar kasir otomatis berpindah ke "Pembayaran QRIS diterima".
+
+## Asisten AI
+
+Menu **Asisten AI** di sidebar admin (`/admin/asisten`) dan tombol **Tutup Toko** di Dashboard.
+
+| Fitur | Cara kerja |
+|---|---|
+| Laporan tutup toko | Dibuat otomatis tiap hari di jam `STORE_CLOSE_TIME` (WIB), atau lewat tombol **Tutup Toko**. Isinya omzet, Tunai vs QRIS, menu laris, stok menipis, saran masak besok. Dikirim ke Telegram owner. |
+| Tanya AI | Owner bertanya pakai bahasa sehari-hari. Data yang dikirim ke AI: penjualan 90 hari terakhir, omzet 12 bulan, daftar menu dan stok. |
+| Laporan mingguan / bulanan | Minggu/bulan ini atau minggu/bulan lalu, dibandingkan dengan periode sebelumnya. |
+| Saran masak besok | Rata-rata jualan 14 hari terakhir digabung rata-rata hari yang sama 4 minggu terakhir, dikurangi sisa stok. |
+
+Semua **angka dihitung di server** (`backend/lib/report.ts`), AI hanya merangkum dan memberi saran, jadi angka uang tidak dikarang AI. Kalau Gemini gagal (kuota habis / kunci salah), laporan tetap dibuat dari template angka.
+
+Catatan: data belum punya modal (HPP) dan biaya, jadi **laba belum bisa dihitung**. Di paket gratis, Google boleh memakai data yang dikirim untuk memperbaiki produknya.
+
+### Mengisi kunci (file `backend/.env`)
+
+1. **Gemini**: buka https://aistudio.google.com/apikey → *Create API key* → tempel ke `GEMINI_API_KEY`. Nama model ada di `GEMINI_MODEL` (default `gemini-3.8-flash`), ganti kalau Google mengganti nama model.
+2. **Telegram**:
+   - Di Telegram, chat **@BotFather** → kirim `/newbot` → ikuti langkahnya → salin token ke `TELEGRAM_BOT_TOKEN`.
+   - Owner buka bot yang baru dibuat lalu kirim `/start`.
+   - Buka `https://api.telegram.org/bot<TOKEN>/getUpdates` di browser, cari `"chat":{"id":123456789` → salin angkanya ke `TELEGRAM_CHAT_ID`.
+3. `STORE_CLOSE_TIME` = jam tutup toko, contoh `"21:00"`. Kosongkan kalau tidak mau laporan otomatis.
+4. Restart backend, lalu di halaman Asisten AI klik **Kirim Pesan Uji**.
+
+Laporan otomatis hanya jalan kalau backend menyala. Kalau backend baru dinyalakan setelah jam tutup, laporan hari itu tetap dikirim sekali.
+
+### Endpoint AI (khusus admin)
+
+| Method | Path | Keterangan |
+|---|---|---|
+| GET | `/api/ai/status` | kunci Gemini/Telegram sudah diisi atau belum, jam tutup |
+| POST | `/api/ai/close-day` | buat laporan tutup toko + kirim Telegram |
+| POST | `/api/ai/reports` | `{ type: "WEEKLY" \| "MONTHLY", period: "current" \| "previous", send }` atau `{ type: "COOK_PLAN", send }` |
+| GET | `/api/ai/reports?type=` | riwayat laporan |
+| GET | `/api/ai/reports/:id` | isi laporan |
+| POST | `/api/ai/reports/:id/send` | kirim ulang ke Telegram |
+| POST | `/api/ai/telegram/test` | kirim pesan uji |
+| POST | `/api/ai/chat` | `{ messages: [{ role: "user" \| "model", text }] }` → `{ reply }` |
+

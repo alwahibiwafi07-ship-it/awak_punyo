@@ -94,3 +94,37 @@ export type DashboardToday = {
     lowStock: {id: string; code: string; name: string; stockQty: number; status: "HABIS" | "MENIPIS"}[];
     recentTransactions: (Omit<Transaction, "items">)[];
 };
+
+//fitur asisten AI
+export type AiReportType = "DAILY" | "WEEKLY" | "MONTHLY" | "COOK_PLAN";
+
+export type AiReport = {
+    id: string;
+    type: AiReportType;
+    periodStart: string;
+    periodEnd: string;
+    title: string;
+    content?: string;
+    aiGenerated: boolean; //false = gemini gagal, isinya template angka
+    telegramSentAt: string | null;
+    telegramError: string | null;
+    createdAt: string;
+    updatedAt: string;
+    createdBy: {id: string; name: string} | null; //null = dibuat otomatis jam tutup
+};
+
+export type AiReportResult = {
+    report: AiReport & {content: string};
+    aiError: string | null;
+    telegramError: string | null;
+};
+
+export type AiStatus = {
+    geminiReady: boolean;
+    model: string;
+    telegramReady: boolean;
+    closeTime: string | null;
+    todayReport: {id: string; updatedAt: string; telegramSentAt: string | null} | null;
+};
+
+export type ChatMessage = {role: "user" | "model"; text: string};
