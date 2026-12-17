@@ -167,21 +167,35 @@ Halaman web dan backend di **Vercel**, database Postgres di **Neon** (dibuat dar
 Cara kerjanya (`vercel.json`):
 - Frontend dibuild jadi file statis (`frontend/dist`) dan disajikan CDN Vercel.
 - Semua request `/api/...` diarahkan ke `api/index.mjs`, yang memakai `backend/app.ts` (sudah dirakit esbuild jadi `backend/dist/app.mjs` waktu build).
-- Waktu build (`npm run build:vercel` di backend): `prisma generate` → `prisma migrate deploy` → isi data contoh **hanya kalau database masih kosong** → rakit backend.
+- Waktu build (`npm run build:vercel` di backend): cek env var (`scripts/check-env.ts`) → `prisma generate` → `prisma migrate deploy` → isi data contoh **hanya kalau database masih kosong** → rakit backend.
 - Vercel tidak punya server yang nyala terus, jadi laporan otomatis memakai **cron harian** `0 14 * * *` (UTC) = jam 21:00 WIB. Di paket gratis waktunya bisa meleset sampai 59 menit (dikirim antara 21:00 dan 21:59 WIB). Kalau jam tutup diganti, ubah juga jadwal di `vercel.json`.
 - Pengecekan QRIS yang ditinggal kasir jalan waktu ada request masuk (paling sering 1 menit sekali).
 
 Langkah:
 
-1. Login ke [vercel.com](https://vercel.com) pakai GitHub → **Add New → Project** → pilih repo ini → biarkan pengaturan build apa adanya (sudah diatur `vercel.json`).
-2. Di bagian **Environment Variables**, isi:
-   - `SEED_ADMIN_PASSWORD` **wajib**: password admin di server online (jangan `password123`).
-   - `JWT_SECRET` **wajib** dan `CRON_SECRET`: teks acak yang panjang.
-   - `GEMINI_API_KEY`, `MIDTRANS_SERVER_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`: boleh menyusul, fiturnya saja yang belum aktif.
-   - `STORE_CLOSE_TIME` = `21:00`, `JWT_EXPIRES_IN` = `8h`.
-3. Klik **Deploy**. Deploy pertama **memang gagal** karena database belum ada (pesan `datasource.url` di log).
-4. Buka tab **Storage → Create Database → Neon**, pilih paket **Free** dan region **Singapore**, sambungkan ke project ini. Vercel otomatis mengisi `DATABASE_URL` dan `DATABASE_URL_UNPOOLED`.
-5. Tab **Deployments** → titik tiga di deploy terakhir → **Redeploy**. Alamat web muncul, contoh `https://awak-punyo.vercel.app`.
+1. Login ke [vercel.com](https://vercel.com) pakai GitHub → **Add New → Project** → pilih repo ini → **Deploy**. Pengaturan build biarkan apa adanya (sudah diatur `vercel.json`). Deploy pertama **memang gagal** karena database belum ada.
+2. **Hubungkan database:** tab **Storage → Create Database → Neon**, paket **Free**, region **Singapore**, sambungkan ke project ini tanpa awalan (prefix) nama variabel. `DATABASE_URL` terisi otomatis.
+3. **Isi nilai rahasia:** **Settings → Environment Variables**, lihat tabel di bawah.
+4. **Redeploy:** tab **Deployments** → titik tiga di deploy terakhir → **Redeploy**. Env var baru hanya terbaca oleh deploy yang dibuat sesudahnya.
+
+> **Jangan menyalin `DATABASE_URL` dari `backend/.env` ke Vercel.** Isinya `localhost`, yaitu database di laptop, dan Vercel tidak bisa menjangkaunya. Kalau terlanjur, hapus dulu variabelnya sebelum langkah 2.
+
+| Env var | Wajib? | Keterangan |
+|---|---|---|
+| `DATABASE_URL` | Wajib, **otomatis** | Diisi oleh tab Storage, jangan diketik sendiri |
+| `SEED_ADMIN_PASSWORD` | Wajib | Password admin di server online, `password123` ditolak. Dipakai sekali waktu database masih kosong |
+| `JWT_SECRET` | Wajib | Teks acak yang panjang |
+| `CRON_SECRET` | Wajib | Teks acak yang panjang, untuk laporan otomatis |
+| `STORE_CLOSE_TIME` | Opsional | `21:00`. Kalau kosong, laporan otomatis mati |
+| `GEMINI_API_KEY` | Opsional | Kalau kosong, fitur AI belum aktif |
+| `MIDTRANS_SERVER_KEY` | Opsional | Kalau kosong, QRIS belum aktif |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Opsional | Kalau kosong, laporan tidak dikirim ke Telegram |
+| `JWT_EXPIRES_IN`, `GEMINI_MODEL`, `MIDTRANS_IS_PRODUCTION` | Opsional | Sudah ada nilai bawaan |
+| `PORT` | **Tidak perlu** | Cuma dipakai `index.ts` (laptop dan Render) |
+
+Kalau ada env var wajib yang kosong atau `DATABASE_URL` masih `localhost`, build berhenti dan log menyebut nama variabelnya (nilainya tidak pernah dicetak).
+
+Variabel database yang dibaca: migrate memakai koneksi langsung (`DATABASE_URL_UNPOOLED` → `POSTGRES_URL_NON_POOLING` → `DATABASE_URL`), aplikasi memakai koneksi pooler (`DATABASE_URL_POOLED` → `DATABASE_URL`). Jadi Neon dan Prisma Postgres sama-sama bisa dipakai.
 
 Batasan paket gratis:
 - Vercel Hobby untuk proyek pribadi/non-komersial (cocok untuk portofolio). Satu request maksimal 300 detik (cukup untuk jawaban AI).

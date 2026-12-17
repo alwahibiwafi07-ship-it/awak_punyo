@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "tsx watch index.ts",
     "start": "prisma migrate deploy && tsx prisma/seed-if-empty.ts && tsx index.ts",
-    "build:vercel": "prisma generate && prisma migrate deploy && tsx prisma/seed-if-empty.ts && esbuild app.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/app.mjs",
+    "build:vercel": "tsx scripts/check-env.ts && prisma generate && prisma migrate deploy && tsx prisma/seed-if-empty.ts && esbuild app.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/app.mjs",
     "typecheck": "tsc",
     "lint": "eslint ."
   },

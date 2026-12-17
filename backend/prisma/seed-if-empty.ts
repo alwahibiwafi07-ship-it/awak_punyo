@@ -4,10 +4,11 @@ import { prisma } from "../db.ts";
 
 const users = await prisma.user.count();
 
-//render otomatis mengisi RENDER, vercel mengisi VERCEL. di server online admin wajib punya password sendiri
-const online = process.env.RENDER || process.env.VERCEL;
-if (users === 0 && online && !process.env.SEED_ADMIN_PASSWORD) {
-    console.error("SEED_ADMIN_PASSWORD belum diisi di Environment Variables hosting. Isi dulu lalu deploy ulang.");
+//render otomatis mengisi RENDER, vercel mengisi VERCEL. di server online admin wajib punya password sendiri, bukan password demo
+const online = process.env.RENDER || process.env.VERCEL || process.env.NODE_ENV === "production";
+const adminPassword = process.env.SEED_ADMIN_PASSWORD?.trim();
+if (users === 0 && online && (!adminPassword || adminPassword === "password123")) {
+    console.error("SEED_ADMIN_PASSWORD belum diisi atau masih password demo. Ganti di Environment Variables hosting lalu deploy ulang.");
     await prisma.$disconnect();
     process.exit(1);
 }
